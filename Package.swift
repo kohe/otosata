@@ -7,6 +7,8 @@ let package = Package(
     products: [.library(name: "OtosataCore", targets: ["OtosataCore"])],
     targets: [
         .target(name: "OtosataCore"),
-        .testTarget(name: "OtosataCoreTests", dependencies: ["OtosataCore"])
+        .testTarget(name: "OtosataCoreTests", dependencies: ["OtosataCore"]),
+        .target(name: "Otosata", dependencies: ["OtosataCore"]),
+        .testTarget(name: "OtosataTests", dependencies: ["Otosata", "OtosataCore"])
     ]
 )
