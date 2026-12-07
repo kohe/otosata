@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="currentColor" role="img" aria-label="Otosata">
+  <title>Otosata</title>
+  <!-- Golden-ratio geometry; reconstructed from the approved PNG. -->
+  <path id="ring" d="M 705.817827 213.546719 A 355.864737 355.864737 0 1 0 848.47672 396.141774" fill="none" stroke="currentColor" stroke-width="70.536916" stroke-linecap="round"/>
+  <circle id="dot" cx="792.42524" cy="292.907791" r="57.065564"/>
+  <g id="bars">
+    <rect id="bar-1" x="349.129061" y="454.934436" width="43.594212" height="114.131128" rx="21.797106"/>
+    <rect id="bar-2" x="419.665978" y="419.665978" width="43.594212" height="184.668045" rx="21.797106"/>
+    <rect id="bar-3" x="490.202894" y="362.600413" width="43.594212" height="298.799173" rx="21.797106"/>
+    <rect id="bar-4" x="560.739811" y="419.665978" width="43.594212" height="184.668045" rx="21.797106"/>
+    <rect id="bar-5" x="631.276727" y="454.934436" width="43.594212" height="114.131128" rx="21.797106"/>
+  </g>
+</svg>
