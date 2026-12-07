@@ -40,11 +40,26 @@ final class MenuBarPresentation: ObservableObject {
 struct MonitorMenuLabel: View {
     @ObservedObject var presentation: MenuBarPresentation
 
+    // MenuBarExtra uses the NSImage's intrinsic size for the status item.
+    private static let menuIcon: NSImage = {
+        let size = NSSize(width: 18, height: 18)
+        let source = NSApplication.shared.applicationIconImage!
+        return NSImage(size: size, flipped: false) { bounds in
+            source.draw(in: bounds)
+            return true
+        }
+    }()
+
     var body: some View {
         let status = presentation.value.status
-        Label(status.menuText, systemImage: status.menuSymbol)
-            .accessibilityLabel("Otosata、\(status.title)")
-            .help("Otosata：\(status.title)。クリックして音量や設定を確認")
+        Label {
+            Text(status.menuText)
+        } icon: {
+            Image(nsImage: Self.menuIcon)
+                .renderingMode(.original)
+        }
+        .accessibilityLabel("Otosata、\(status.title)")
+        .help("Otosata：\(status.title)。クリックして音量や設定を確認")
     }
 }
 

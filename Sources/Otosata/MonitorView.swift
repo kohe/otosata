@@ -7,7 +7,6 @@ struct MonitorView: View {
 
     private var statusColor: Color {
         if model.theme == .grayscale { return model.hasLevel ? .primary : .secondary }
-        if model.status == .warning { return .red }
         return model.hasLevel ? .accentColor : .secondary
     }
 
@@ -59,10 +58,25 @@ struct MonitorView: View {
                             ProgressView(value: model.backgroundProgress).frame(height: 4)
                         }
                     }
+                    if model.soundDisplayMode == .bands {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("音域別" + (model.isPreviewingTint ? "（デモ）" : "")).font(.caption)
+                            bandMeter("高音", range: "2–12 kHz", value: model.visibleBands.high, hue: 1.0 / 12)
+                            bandMeter("中音", range: "500 Hz–2 kHz", value: model.visibleBands.mid, hue: 1.0 / 3)
+                            bandMeter("低音", range: "80–500 Hz", value: model.visibleBands.low, hue: 0.60)
+                            Text("履歴は上から高音・中音・低音。右端が現在です。")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
                     if model.status == .denied {
                         Text("システム設定の「プライバシーとセキュリティ」→「マイク」でOtosataを許可してください。変更後に再起動が必要な場合があります。")
                             .font(.callout).fixedSize(horizontal: false, vertical: true)
                         Button("マイクのプライバシー設定を開く") { model.openPrivacySettings() }
+                    }
+                    if model.inputIsSilent {
+                        Text("マイクから完全に無音のデータが続いています。入力マイクやミュートを確認してください。仮想入力では音声が流れていない場合もあります。")
+                            .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        Button("マイクを再接続") { model.retry() }
                     }
                     if model.status == .unavailable || model.status == .failed {
                         Text(model.errorDetail ?? "入力マイクを確認してください。監視中は自動的に再接続を試みます。")
@@ -126,6 +140,17 @@ struct MonitorView: View {
         }
     }
 
+    private func bandMeter(_ title: String, range: String, value: Double, hue: Double) -> some View {
+        HStack(spacing: 8) {
+            Text(title).frame(width: 28, alignment: .leading)
+            ProgressView(value: value)
+                .tint(model.theme == .grayscale ? .gray : Color(hue: hue, saturation: 0.78, brightness: 0.85))
+                .accessibilityLabel("\(title)、\(range)")
+                .accessibilityValue("表示の強さ \(Int(value * 100))パーセント")
+            Text(range).frame(width: 96, alignment: .trailing).foregroundStyle(.secondary)
+        }.font(.caption)
+    }
+
     private var inputDetails: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -139,6 +164,10 @@ struct MonitorView: View {
             Text(model.hasLevel ? String(format: "RMS %.4f", model.rms) : "RMS —")
             Text(model.centroidHz.map { String(format: "周波数の重心：約 %.0f Hz", $0) } ?? "周波数の重心：— Hz")
             Divider()
+            if model.soundDisplayMode == .bands {
+                Text("音域別：低音・中音・高音の成分の強さを3段で表示します。全体の色は従来の周波数表示です。")
+                Text("各音域の比率と全体の音量変化で明るさが変わります。感度以下の音は表示を抑えます。")
+            }
             Text(model.theme == .grayscale
                  ? "メニューバー：変化の強さを白黒の明暗で表示。下の帯は直近60秒（右が現在）。"
                  : "メニューバー：低い成分は青系、高い成分は赤系。明るさは基準からの音量差。下の帯は直近60秒（右が現在）。")

@@ -4,6 +4,26 @@ import XCTest
 
 final class MonitorSettingsMenuTests: XCTestCase {
     @MainActor
+    func testBandModeCanBeSelectedAndPersistsWithoutStartingMicrophone() {
+        let suite = "OtosataTests.BandMode.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = MonitorModel(defaults: defaults)
+        XCTAssertEqual(model.soundDisplayMode, .frequency)
+        let coordinator = MonitorSettingsMenu.Coordinator(model: model)
+        coordinator.menuNeedsUpdate(coordinator.menu)
+        let modes = coordinator.menu.items.first { $0.title == "色の表示方式" }!.submenu!
+        let bands = modes.items.first { $0.title == SoundDisplayMode.bands.title }!
+        XCTAssertTrue(NSApplication.shared.sendAction(bands.action!, to: bands.target, from: bands))
+        XCTAssertEqual(model.soundDisplayMode, .bands)
+        XCTAssertEqual(MonitorModel(defaults: defaults).soundDisplayMode, .bands)
+        XCTAssertFalse(model.wantsMonitoring)
+        coordinator.menuNeedsUpdate(coordinator.menu)
+        let refreshed = coordinator.menu.items.first { $0.title == "色の表示方式" }!.submenu!
+        XCTAssertEqual(refreshed.items.last?.state, .on)
+    }
+
+    @MainActor
     func testReferenceMeasurementIsAnOptionalMenuActionRequiringMonitoring() {
         let defaults = UserDefaults(suiteName: "OtosataTests.NativeMenu.\(UUID().uuidString)")!
         let model = MonitorModel(defaults: defaults)

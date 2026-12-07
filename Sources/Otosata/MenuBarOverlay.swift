@@ -16,6 +16,8 @@ final class MenuBarOverlay {
     private var showsBackground = true
     private var backgroundOpacity = 0.3
     private var colorCache = HistoryColorCache()
+    private var bandCaches = [HistoryColorCache(), HistoryColorCache(), HistoryColorCache()]
+    private var bands: BandTimeline?
     private var history = [SoundColor?](repeating: nil, count: SoundTimeline.capacity)
     private var screenObserver: NSObjectProtocol?
     private var spaceObserver: NSObjectProtocol?
@@ -44,8 +46,9 @@ final class MenuBarOverlay {
     }
 
     func show(current: SoundColor, history: [SoundColor?], revision: Int, theme: DisplayTheme,
-              showsHistory: Bool = true, showsBackground: Bool = true, backgroundOpacity: Double = 0.3, showsInFullScreen: Bool = false) {
-        let placementChanged = self.showsInFullScreen != showsInFullScreen
+              showsHistory: Bool = true, showsBackground: Bool = true, backgroundOpacity: Double = 0.3, showsInFullScreen: Bool = false, bands: BandTimeline? = nil) {
+        let placementChanged = self.showsInFullScreen != showsInFullScreen || (self.bands == nil) != (bands == nil)
+        self.bands = bands
         self.showsInFullScreen = showsInFullScreen
         self.theme = theme
         self.showsHistory = showsHistory
@@ -109,8 +112,12 @@ final class MenuBarOverlay {
         for panel in panels {
             let menuFrame = MenuBarPlacement.frame(screen: panel.displayFrame, desktopTop: desktopTop, menuWindows: menuWindows)
             panel.isCompactStrip = menuFrame == nil
-            if let frame = MenuBarPlacement.frame(screen: panel.displayFrame, desktopTop: desktopTop, menuWindows: menuWindows,
+            if var frame = MenuBarPlacement.frame(screen: panel.displayFrame, desktopTop: desktopTop, menuWindows: menuWindows,
                                                  showsInFullScreen: showsInFullScreen) {
+                if panel.isCompactStrip, bands != nil, showsHistory {
+                    frame.origin.y = panel.displayFrame.maxY - 9
+                    frame.size.height = 9
+                }
                 if panel.frame != frame { panel.setFrame(frame, display: false) }
                 // Rejoin the active Space on a Space change, never on every audio update.
                 if reorder || !panel.isVisible { panel.orderFrontRegardless() }
@@ -122,13 +129,23 @@ final class MenuBarOverlay {
 
     private func render(advance: Int) {
         guard panels.contains(where: { $0.isVisible }) else { return }
-        let colors = showsHistory ? colorCache.colors(for: history, revision: revision, theme: theme) : []
+        var rows: [[CGColor]] = []
+        if showsHistory {
+            if let bands {
+                let timelines = [bands.low, bands.mid, bands.high]
+                rows = timelines.indices.map { index in
+                    bandCaches[index].colors(for: timelines[index].history, revision: timelines[index].revision, theme: theme)
+                }
+            } else {
+                rows = [colorCache.colors(for: history, revision: revision, theme: theme)]
+            }
+        }
         for panel in panels where panel.isVisible {
             (panel.contentView as? TintView)?.update(
                 color: panel.isCompactStrip
                     ? (showsHistory ? .clear : theme.historyColor(for: current))
                     : (showsBackground ? theme.backgroundColor(for: current, opacity: backgroundOpacity) : .clear),
-                history: colors, advance: advance
+                rows: rows, advance: advance
             )
         }
     }
@@ -150,7 +167,7 @@ private final class TintPanel: NSPanel {
 
 private final class TintView: NSView {
     private let tint = CALayer()
-    private let strip = CAGradientLayer()
+    private let strips = [CAGradientLayer(), CAGradientLayer(), CAGradientLayer()]
     private let historyTrack = CALayer()
 
     override init(frame frameRect: NSRect) {
@@ -159,41 +176,47 @@ private final class TintView: NSView {
         layer?.masksToBounds = true
         layer?.addSublayer(tint)
         layer?.addSublayer(historyTrack)
-        layer?.addSublayer(strip)
+        for strip in strips {
+            layer?.addSublayer(strip)
+            strip.startPoint = CGPoint(x: 0, y: 0.5)
+            strip.endPoint = CGPoint(x: 1, y: 0.5)
+        }
         historyTrack.backgroundColor = NSColor.gray.withAlphaComponent(0.08).cgColor
-        strip.startPoint = CGPoint(x: 0, y: 0.5)
-        strip.endPoint = CGPoint(x: 1, y: 0.5)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func update(color: NSColor, history: [CGColor], advance: Int) {
-        let step = bounds.width / CGFloat(max(1, history.count - 1))
+    func update(color: NSColor, rows: [[CGColor]], advance: Int) {
+        let step = bounds.width / CGFloat(max(1, (rows.first?.count ?? 0) - 1))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        strip.isHidden = history.isEmpty
-        historyTrack.isHidden = history.isEmpty
+        historyTrack.isHidden = rows.isEmpty
         tint.frame = bounds
-        historyTrack.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 5)
-        // Overscan every possible small advance so scrolling cannot uncover an edge.
-        strip.frame = CGRect(x: -3 * step, y: 0, width: bounds.width + 3 * step, height: 5)
-        strip.colors = Array(repeating: history.first ?? NSColor.clear.cgColor, count: 3) + history
+        historyTrack.frame = CGRect(x: 0, y: 0, width: bounds.width, height: rows.count == 3 ? 9 : 5)
+        for (index, strip) in strips.enumerated() {
+            strip.isHidden = index >= rows.count
+            guard index < rows.count else { strip.removeAllAnimations(); continue }
+            let history = rows[index]
+            let height: CGFloat = rows.count == 3 ? 3 : 5
+            strip.frame = CGRect(x: -3 * step, y: CGFloat(index) * height,
+                                 width: bounds.width + 3 * step, height: height)
+            strip.colors = Array(repeating: history.first ?? NSColor.clear.cgColor, count: 3) + history
+            if advance > 0 {
+                let movement = CABasicAnimation(keyPath: "transform.translation.x")
+                movement.fromValue = step * CGFloat(advance)
+                movement.toValue = 0
+                movement.duration = SoundTimeline.interval
+                movement.timingFunction = CAMediaTimingFunction(name: .linear)
+                strip.add(movement, forKey: "scroll")
+            } else { strip.removeAnimation(forKey: "scroll") }
+        }
         let previous = (tint.presentation() ?? tint).backgroundColor
         tint.backgroundColor = color.cgColor
         CATransaction.commit()
-
         let fade = CABasicAnimation(keyPath: "backgroundColor")
         fade.fromValue = previous
         fade.toValue = color.cgColor
         fade.duration = 0.2
         tint.add(fade, forKey: "color")
-        if advance > 0, !history.isEmpty {
-            let movement = CABasicAnimation(keyPath: "transform.translation.x")
-            movement.fromValue = step * CGFloat(advance)
-            movement.toValue = 0
-            movement.duration = SoundTimeline.interval
-            movement.timingFunction = CAMediaTimingFunction(name: .linear)
-            strip.add(movement, forKey: "scroll")
-        }
     }
 }

@@ -37,3 +37,11 @@ enum DisplayTheme: String, CaseIterable, Identifiable {
         }
     }
 }
+
+
+enum SoundDisplayMode: String, CaseIterable {
+    case frequency, bands
+    var title: String {
+        self == .frequency ? "周波数（ひとつの色）" : "音域別（青・緑・オレンジ）"
+    }
+}

@@ -16,6 +16,7 @@ public final class SpectrumAnalyzer {
     private var filled = 0
     private var lastAnalysis = -Double.infinity
     public private(set) var centroidHz: Double?
+    public private(set) var bands = SoundBands()
 
     public init() {
         setup = vDSP_DFT_zop_CreateSetup(nil, vDSP_Length(count), .FORWARD)
@@ -40,6 +41,7 @@ public final class SpectrumAnalyzer {
               sampleRate.isFinite, sampleRate > 0, now.isFinite else { return }
         guard dbfs.isFinite, dbfs > -85 else {
             centroidHz = nil
+            bands = SoundBands()
             filled = 0
             return
         }
@@ -63,6 +65,7 @@ public final class SpectrumAnalyzer {
         vDSP_DFT_Execute(setup, real, imaginary, outputReal, outputImaginary)
         var weighted = 0.0
         var total = 0.0
+        var low = 0.0, mid = 0.0, high = 0.0
         for bin in 1..<(count / 2) {
             let frequency = Double(bin) * sampleRate / Double(count)
             guard frequency >= 80, frequency <= 12000 else { continue }
@@ -71,8 +74,14 @@ public final class SpectrumAnalyzer {
             let magnitude = sqrt(r * r + i * i)
             weighted += frequency * magnitude
             total += magnitude
+            let power = r * r + i * i
+            if frequency < 500 { low += power }
+            else if frequency < 2000 { mid += power }
+            else { high += power }
         }
         centroidHz = total > 1e-8 ? weighted / total : nil
+        let power = low + mid + high
+        bands = power > 1e-16 ? SoundBands(low: sqrt(low / power), mid: sqrt(mid / power), high: sqrt(high / power)) : SoundBands()
     }
 
     deinit {

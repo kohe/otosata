@@ -12,9 +12,11 @@ final class AudioMailbox: @unchecked Sendable {
         var centroidHz: Double?
         var visualDBFS = VolumeLevel.floorDBFS
         var visualCentroidHz: Double?
+        var visualBands = SoundBands()
         var warning = false
         var progress = 0.0
         var lastUpdate: TimeInterval = 0
+        var lastNonzeroUpdate: TimeInterval = 0
     }
     private struct State {
         var snapshot = Snapshot()
@@ -25,6 +27,7 @@ final class AudioMailbox: @unchecked Sendable {
         var warningSinceRead = false
         var visualPeakDBFS = VolumeLevel.floorDBFS
         var visualPeakCentroidHz: Double?
+        var visualPeakBands = SoundBands()
     }
     private let state: OSAllocatedUnfairLock<State>
     private let spectrum = SpectrumAnalyzer()
@@ -59,10 +62,12 @@ final class AudioMailbox: @unchecked Sendable {
             if level > value.visualPeakDBFS {
                 value.visualPeakDBFS = level
                 value.visualPeakCentroidHz = spectrum.centroidHz
+                value.visualPeakBands = spectrum.bands
             }
             value.snapshot = Snapshot(rms: rms, dbfs: level, centroidHz: spectrum.centroidHz, warning: warning,
                                       progress: value.detector.elapsed / value.settings.requiredDuration,
-                                      lastUpdate: now)
+                                      lastUpdate: now,
+                                      lastNonzeroUpdate: rms > 0 ? now : value.snapshot.lastNonzeroUpdate)
         }
     }
 
@@ -81,6 +86,8 @@ final class AudioMailbox: @unchecked Sendable {
             var result = $0.snapshot
             result.visualDBFS = $0.visualPeakDBFS
             result.visualCentroidHz = $0.visualPeakCentroidHz
+            result.visualBands = $0.visualPeakBands
+            $0.visualPeakBands = SoundBands()
             $0.visualPeakDBFS = VolumeLevel.floorDBFS
             $0.visualPeakCentroidHz = nil
             result.warning = result.warning || $0.warningSinceRead

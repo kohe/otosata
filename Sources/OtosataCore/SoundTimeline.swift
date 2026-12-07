@@ -23,7 +23,7 @@ public struct SoundTimeline {
     private var lastTime: Double?
     private var lastBucket: Int?
 
-    public init() {}
+    public init(hue: Double = 0.58) { current = SoundColor(hue: hue) }
 
     public var history: [SoundColor?] {
         Array(values[next...] + values[..<next])

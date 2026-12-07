@@ -15,7 +15,7 @@ final class MonitorModel: ObservableObject {
             case .requesting: return "マイクの許可を確認中"
             case .starting: return "マイクに接続中"
             case .monitoring: return "マイク監視中"
-            case .warning: return "警告：基準より大きな音"
+            case .warning: return "基準より大きな音"
             case .denied: return "マイクの使用が許可されていません"
             case .unavailable: return "入力マイクが見つかりません"
             case .failed: return "マイク入力を開始できません"
@@ -27,24 +27,18 @@ final class MonitorModel: ObservableObject {
             case .paused, .sleeping: return "pause.circle"
             case .requesting, .starting: return "hourglass"
             case .monitoring: return "waveform"
-            case .warning: return "exclamationmark.triangle.fill"
+            case .warning: return "waveform"
             case .denied: return "mic.slash"
             case .unavailable, .failed: return "exclamationmark.circle"
             }
         }
         var menuText: String {
-            if self == .warning { return "警告" }
-            if self == .monitoring { return "監視中" }
+            if self == .monitoring || self == .warning { return "監視中" }
             switch self {
             case .paused: return "停止"
             case .denied, .failed, .unavailable: return "要確認"
             default: return "待機"
             }
-        }
-        var menuSymbol: String {
-            // Audio changes belong to the color/history display, not an animated icon.
-            // Keep the monitoring icon stable even when a warning is shown in text.
-            (self == .monitoring || self == .warning) ? "waveform" : symbol
         }
     }
 
@@ -56,12 +50,14 @@ final class MonitorModel: ObservableObject {
     @Published private(set) var centroidHz: Double?
     @Published private(set) var deviceName = "システムの標準入力"
     @Published private(set) var errorDetail: String?
+    @Published private(set) var inputIsSilent = false
     @Published private(set) var inputDevices: [InputDevice] = []
     @Published private(set) var selectedInputName = "選択したマイク"
     @Published var selectedInputUID: String {
         didSet {
             guard selectedInputUID != oldValue else { return }
             defaults.set(selectedInputUID, forKey: "inputDeviceUID")
+            inputHealth = AudioInputHealth()
             refreshInputDevices()
             if wantsMonitoring { scheduleRestart() }
         }
@@ -100,6 +96,13 @@ final class MonitorModel: ObservableObject {
             updateOverlay()
         }
     }
+    @Published var soundDisplayMode: SoundDisplayMode {
+        didSet {
+            defaults.set(soundDisplayMode.rawValue, forKey: "soundDisplayMode")
+            updateOverlay()
+        }
+    }
+    @Published private(set) var visibleBands = SoundBands()
     @Published private(set) var isPreviewingTint = false
     @Published var sensitivityDB: Double { didSet { settingsChanged() } }
     @Published private(set) var backgroundDBFS: Double?
@@ -118,12 +121,16 @@ final class MonitorModel: ObservableObject {
     private let overlay = MenuBarOverlay()
     private var previewTask: Task<Void, Never>?
     private var timeline = SoundTimeline()
+    private var bandTimeline = BandTimeline()
+    private var previewBands: BandTimeline?
     private var background = AmbientChangeDetector()
     private var previewTimeline: SoundTimeline?
     private var lastVisualUpdate: TimeInterval = 0
     private var engine: AVAudioEngine?
     private var mailbox: AudioMailbox?
     private var activeInputDeviceID: AudioDeviceID?
+    private var activeCaptureFormat: AVAudioFormat?
+    private var inputHealth = AudioInputHealth()
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
@@ -157,6 +164,7 @@ final class MonitorModel: ObservableObject {
         let savedOpacity = defaults.object(forKey: "menuBarOpacityPercent") as? Int ?? 30
         let boundedOpacity = min(100, max(10, savedOpacity))
         menuBarOpacityPercent = Int((Double(boundedOpacity) / 10).rounded()) * 10
+        soundDisplayMode = SoundDisplayMode(rawValue: defaults.string(forKey: "soundDisplayMode") ?? "") ?? .frequency
         theme = DisplayTheme(rawValue: defaults.string(forKey: "displayTheme") ?? "") ?? .color
         let savedSensitivity = defaults.object(forKey: "sensitivityMarginDB") as? Double ?? 6
         sensitivityDB = savedSensitivity.isFinite ? min(20, max(3, savedSensitivity)) : 6
@@ -199,28 +207,39 @@ final class MonitorModel: ObservableObject {
                             systemDefault: selectedInputUID.isEmpty ? InputDevice.current() : nil)
     }
 
-    private func hardwareDidChange() {
+    private func hardwareDidChange(defaultInputChanged: Bool) {
         refreshInputDevices()
         guard wantsMonitoring else { return }
+        if defaultInputChanged && selectedInputUID.isEmpty,
+           resolvedInputDevice()?.id != activeInputDeviceID {
+            scheduleRestart()
+            return
+        }
         if let device = resolvedInputDevice(), activeInputDeviceID == device.id,
            let engine, engine.isRunning {
             // Recheck the actual unit after hardware changes, not every UI tick.
-            if (try? device.verifyBinding(to: engine.inputNode)) != nil { return }
+            let hardware = engine.inputNode.inputFormat(forBus: 0)
+            if activeCaptureFormat?.sampleRate == hardware.sampleRate,
+               activeCaptureFormat?.channelCount == hardware.channelCount,
+               (try? device.verifyBinding(to: engine.inputNode)) != nil { return }
         }
         scheduleRestart()
     }
 
     private func updateOverlay() {
+        visibleBands = (previewBands ?? bandTimeline).current
         guard showsAnyMenuBarColor else {
             overlay.hide()
             return
         }
         if let previewTimeline {
             overlay.show(current: previewTimeline.current, history: previewTimeline.history, revision: previewTimeline.revision, theme: theme,
-                         showsHistory: showsMenuBarTint, showsBackground: showsMenuBarBackground, backgroundOpacity: Double(menuBarOpacityPercent) / 100, showsInFullScreen: showsInFullScreen)
+                         showsHistory: showsMenuBarTint, showsBackground: showsMenuBarBackground, backgroundOpacity: Double(menuBarOpacityPercent) / 100, showsInFullScreen: showsInFullScreen,
+                         bands: soundDisplayMode == .bands ? (previewBands ?? bandTimeline) : nil)
         } else if hasLevel {
             overlay.show(current: timeline.current, history: timeline.history, revision: timeline.revision, theme: theme,
-                         showsHistory: showsMenuBarTint, showsBackground: showsMenuBarBackground, backgroundOpacity: Double(menuBarOpacityPercent) / 100, showsInFullScreen: showsInFullScreen)
+                         showsHistory: showsMenuBarTint, showsBackground: showsMenuBarBackground, backgroundOpacity: Double(menuBarOpacityPercent) / 100, showsInFullScreen: showsInFullScreen,
+                         bands: soundDisplayMode == .bands ? (previewBands ?? bandTimeline) : nil)
         } else {
             overlay.hide()
         }
@@ -252,6 +271,8 @@ final class MonitorModel: ObservableObject {
         inputActivity = 0
         displayActivity = 0
         timeline.breakContinuity()
+        bandTimeline.breakContinuity()
+        visibleBands = SoundBands()
         mailbox?.updateSettings(settings)
         indicator.reset()
         progress = 0
@@ -261,6 +282,7 @@ final class MonitorModel: ObservableObject {
 
     private static func demoInput(at time: Double) -> (level: Double, frequency: Double) {
         let phase = time.truncatingRemainder(dividingBy: 12)
+        if time >= 5, (2..<4).contains(phase) { return (-29, 250) }
         if time >= 5, (4..<6).contains(phase) { return (-29, 900) }
         if time >= 5, (8..<9.5).contains(phase) { return (-24, 4000) }
         return (-50 + 0.6 * sin(time * 1.7), 1500 + 700 * sin(time))
@@ -272,6 +294,7 @@ final class MonitorModel: ObservableObject {
         isPreviewingTint = true
         previewTask = Task { @MainActor [weak self] in
             var demo = SoundTimeline()
+            var demoBands = BandTimeline()
             var reference = AmbientChangeDetector()
             guard let self else { return }
             for tick in 0..<600 {
@@ -279,6 +302,9 @@ final class MonitorModel: ObservableObject {
                 let input = Self.demoInput(at: time)
                 reference.consume(dbfs: input.level, backgroundSample: input.level, now: time, marginDB: self.sensitivityDB)
                 demo.consume(dbfs: input.level, centroidHz: input.frequency, now: time, activity: reference.activity)
+                let phase = time.truncatingRemainder(dividingBy: 12)
+                let bands = phase < 4 ? SoundBands(low: 1) : phase < 8 ? SoundBands(mid: 1) : SoundBands(low: 0.7, high: 0.7)
+                demoBands.consume(bands, activity: reference.activity, now: time)
             }
             let start = ProcessInfo.processInfo.systemUptime
             while !Task.isCancelled {
@@ -288,7 +314,11 @@ final class MonitorModel: ObservableObject {
                 let input = Self.demoInput(at: time)
                 reference.consume(dbfs: input.level, backgroundSample: input.level, now: time, marginDB: self.sensitivityDB)
                 demo.consume(dbfs: input.level, centroidHz: input.frequency, now: time, activity: reference.activity)
+                let phase = time.truncatingRemainder(dividingBy: 12)
+                let bands = phase < 4 ? SoundBands(low: 1) : phase < 8 ? SoundBands(mid: 1) : SoundBands(low: 0.7, high: 0.7)
+                demoBands.consume(bands, activity: reference.activity, now: time)
                 self.previewTimeline = demo
+                self.previewBands = demoBands
                 self.previewActivity = demo.current.intensity
                 self.previewInputActivity = reference.activity
                 self.previewIncreaseDB = reference.increaseDB
@@ -297,6 +327,7 @@ final class MonitorModel: ObservableObject {
             }
             guard !Task.isCancelled else { return }
             self.previewTimeline = nil
+            self.previewBands = nil
             self.previewActivity = 0
             self.previewInputActivity = 0
             self.previewIncreaseDB = 0
@@ -313,11 +344,14 @@ final class MonitorModel: ObservableObject {
             status = .paused
         } else {
             wantsMonitoring = true
+            inputHealth = AudioInputHealth()
             authorizeAndStart()
         }
     }
 
     func retry() {
+        restartTask?.cancel()
+        inputHealth = AudioInputHealth()
         stopEngine()
         if wantsMonitoring { authorizeAndStart() }
     }
@@ -399,6 +433,7 @@ final class MonitorModel: ObservableObject {
             stage = "使用中のマイクの確認"
             try device.verifyBinding(to: input)
             activeInputDeviceID = device.id
+            activeCaptureFormat = format
             self.engine = engine
             self.mailbox = mailbox
             startedAt = ProcessInfo.processInfo.systemUptime
@@ -414,14 +449,20 @@ final class MonitorModel: ObservableObject {
         if let engine {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
+            engine.reset()
         }
         engine = nil
         activeInputDeviceID = nil
+        activeCaptureFormat = nil
         mailbox = nil
+        inputIsSilent = false
+        lastVisualUpdate = 0
         dbfs = VolumeLevel.floorDBFS
         rms = 0
         centroidHz = nil
         timeline.breakContinuity()
+        bandTimeline.breakContinuity()
+        visibleBands = SoundBands()
         background.reset(baselineDBFS: selectedBaselineDBFS)
         backgroundDBFS = selectedBaselineDBFS
         backgroundProgress = 1
@@ -455,6 +496,14 @@ final class MonitorModel: ObservableObject {
             return
         }
         guard snapshot.lastUpdate > 0 else { return }
+        let health = inputHealth.evaluate(lastUpdate: snapshot.lastUpdate,
+                                          lastNonzeroUpdate: snapshot.lastNonzeroUpdate,
+                                          startedAt: startedAt, now: now)
+        if health == .reconnect {
+            scheduleRestart()
+            return
+        }
+        if inputIsSilent != (health == .explainSilence) { inputIsSilent = health == .explainSilence }
         dbfs = snapshot.dbfs
         rms = snapshot.rms
         progress = snapshot.progress
@@ -476,6 +525,7 @@ final class MonitorModel: ObservableObject {
             increaseDB = background.increaseDB
             inputActivity = background.activity
             timeline.consume(dbfs: snapshot.visualDBFS, centroidHz: snapshot.visualCentroidHz, now: now, activity: background.activity)
+            bandTimeline.consume(snapshot.visualBands, activity: background.activity, now: now)
             displayActivity = timeline.current.intensity
             lastVisualUpdate = snapshot.lastUpdate
             if !isPreviewingTint { updateOverlay() }
@@ -509,11 +559,16 @@ final class MonitorModel: ObservableObject {
             let changed = note.object as? AVAudioEngine
             Task { @MainActor [weak self] in
                 guard let self, let current = self.engine, changed === current else { return }
-                // Device binding can enqueue a configuration notification before
-                // start(). If it is already running on the intended device, that
-                // old notification must not trigger an endless restart cycle.
-                if current.isRunning, let device = self.resolvedInputDevice(),
-                   (try? device.verifyBinding(to: current.inputNode)) != nil { return }
+                // Device binding can enqueue notifications delivered after start.
+                // Check the live route and format rather than notification timing.
+                let device = self.resolvedInputDevice()
+                let matches = device.map { (try? $0.verifyBinding(to: current.inputNode)) != nil } ?? false
+                let hardware = current.inputNode.inputFormat(forBus: 0)
+                let formatMatches = self.activeCaptureFormat?.sampleRate == hardware.sampleRate
+                    && self.activeCaptureFormat?.channelCount == hardware.channelCount
+                guard AudioInputHealth.shouldRestartForConfigurationChange(
+                    isRunning: current.isRunning, bindingMatches: matches, formatMatches: formatMatches
+                ) else { return }
                 self.scheduleRestart()
             }
         })
@@ -529,7 +584,9 @@ final class MonitorModel: ObservableObject {
         for selector in [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDevices] {
             var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
             let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-                Task { @MainActor [weak self] in self?.hardwareDidChange() }
+                Task { @MainActor [weak self] in
+                    self?.hardwareDidChange(defaultInputChanged: selector == kAudioHardwarePropertyDefaultInputDevice)
+                }
             }
             if AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, block) == noErr {
                 hardwareListeners.append((address, block))
@@ -548,6 +605,7 @@ final class MonitorModel: ObservableObject {
         workspaceObservers.append(center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.sleeping = false
+                self?.inputHealth = AudioInputHealth()
                 self?.scheduleRestart()
             }
         })

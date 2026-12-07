@@ -74,10 +74,9 @@ final class MenuBarPresentationTests: XCTestCase {
     }
 
     @MainActor
-    func testMonitoringSymbolStaysStableDuringWarnings() {
-        XCTAssertEqual(MonitorModel.Status.monitoring.menuSymbol, MonitorModel.Status.warning.menuSymbol)
+    func testMenuTextStaysStableDuringWarnings() {
         XCTAssertEqual(MonitorModel.Status.monitoring.menuText, "監視中")
-        XCTAssertEqual(MonitorModel.Status.warning.menuText, "警告")
+        XCTAssertEqual(MonitorModel.Status.warning.menuText, "監視中")
         XCTAssertEqual(MonitorModel.Status.paused.menuText, "停止")
     }
 }

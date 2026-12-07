@@ -25,6 +25,7 @@ struct MonitorSettingsMenu: NSViewRepresentable {
         let menu = NSMenu()
         private let model: MonitorModel
         private enum Action {
+            case mode(SoundDisplayMode)
             case input(String), theme(DisplayTheme), history, background, fullScreen, opacity(Int), preview
             case standardReference, savedReference, measureReference
         }
@@ -56,6 +57,10 @@ struct MonitorSettingsMenu: NSViewRepresentable {
             let themes = submenu("テーマ")
             for theme in DisplayTheme.allCases {
                 add(theme.title, to: themes, action: .theme(theme), checked: model.theme == theme)
+            }
+            let modes = submenu("色の表示方式")
+            for mode in SoundDisplayMode.allCases {
+                add(mode.title, to: modes, action: .mode(mode), checked: model.soundDisplayMode == mode)
             }
             let reference = submenu("音量の基準")
             add("標準の固定基準", to: reference, action: .standardReference, checked: !model.usesCustomBaseline && !model.isLearningBackground)
@@ -107,6 +112,7 @@ struct MonitorSettingsMenu: NSViewRepresentable {
         @objc private func selectItem(_ item: NSMenuItem) {
             guard let action = item.representedObject as? Action else { return }
             switch action {
+            case .mode(let mode): model.soundDisplayMode = mode
             case .input(let uid): model.selectedInputUID = uid
             case .theme(let theme): model.theme = theme
             case .history: model.showsMenuBarTint.toggle()
