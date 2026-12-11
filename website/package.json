@@ -1,0 +1,20 @@
+{
+  "name": "otosata-website",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.22.0" },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "preview:network": "astro build --mode network --base / --outDir .astro/network-dist && astro preview --base / --outDir .astro/network-dist --host 0.0.0.0 --port 4321 --ignore-lock",
+    "check": "astro check",
+    "test": "playwright test"
+  },
+  "dependencies": { "astro": "7.4.13" },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.65.1",
+    "typescript": "~5.9.3"
+  }
+}

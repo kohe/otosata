@@ -1,0 +1,32 @@
+---
+interface Props {
+  name: 'github' | 'wave' | 'play' | 'pause' | 'mic' | 'download' | 'lock' | 'stop';
+  size?: number;
+}
+const { name, size = 18 } = Astro.props;
+const shapes = {
+  github:
+    'M12 .9a11.1 11.1 0 0 0-3.5 21.63c.55.1.76-.24.76-.53v-2.08c-3.09.67-3.74-1.31-3.74-1.31-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.7 1.15 1.7 1.15.99 1.7 2.6 1.21 3.23.93.1-.72.38-1.21.7-1.49-2.47-.28-5.07-1.24-5.07-5.49 0-1.21.44-2.2 1.15-2.97-.12-.28-.5-1.41.11-2.94 0 0 .94-.3 3.06 1.14a10.7 10.7 0 0 1 5.57 0c2.12-1.44 3.05-1.14 3.05-1.14.62 1.53.24 2.66.12 2.94.72.77 1.14 1.76 1.14 2.97 0 4.26-2.6 5.2-5.09 5.48.4.35.76 1.03.76 2.08V22c0 .3.2.64.77.53A11.1 11.1 0 0 0 12 .9Z',
+  wave: 'M2 12h3l2-6 3 13 4-16 3 15 2-6h3',
+  play: 'm7 4 13 8-13 8Z',
+  pause: 'M8 5v14 M16 5v14',
+  stop: 'M6 6h12v12H6z',
+  mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M8 22h8',
+  download: 'M12 3v12m-4-4 4 4 4-4 M4 16v4h16v-4',
+  lock: 'M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z M12 14v3',
+};
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  aria-hidden="true"
+  fill={name === 'github' ? 'currentColor' : 'none'}
+  stroke={name === 'github' ? 'none' : 'currentColor'}
+  stroke-width="1.7"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d={shapes[name]} />
+</svg>

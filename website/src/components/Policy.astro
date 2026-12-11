@@ -1,0 +1,67 @@
+---
+import Layout from './Layout.astro';
+import { github, page, showCommunity, type Language } from '../site';
+interface Props {
+  lang: Language;
+}
+const { lang } = Astro.props;
+const ja = lang === 'ja';
+const sections = ja
+  ? [
+      [
+        'macOSアプリでのマイクの使用',
+        '監視を始めると、アプリは選んだマイクで音を拾い、Mac上で音量と周波数成分を解析します。音声を録音・保存・再生したり、外部に送ったりする機能はありません。',
+        'メニューバーに表示する過去60秒の履歴はMacのメモリにだけ残り、アプリを終了すると消えます。',
+      ],
+      [
+        'Macに保存する設定',
+        'アプリは選んだマイクや感度、自分で測った音量の基準値、色や表示の設定などをMacに保存します。',
+        '監視はアプリで一時停止できます。マイクの使用許可を変更する場所は、macOSの「プライバシーとセキュリティ」です。',
+      ],
+      [
+        'Webデモでのマイクの使用',
+        'Webデモがマイクの使用許可を求めるのは、スイッチを入れたときだけです。音をブラウザ内で解析し、ロゴの色と動きで表します。音声の録音、保存、再生、外部への送信は行いません。',
+        'Webデモはスイッチを切るか、サンプルに切り替えるとマイクの使用を終了します。ページを離れたときやタブが非表示になったときも同じです。サンプルは合成データで動くので、マイクは不要です。',
+      ],
+    ]
+  : [
+      [
+        'macOS app',
+        'While monitoring, Otosata computes volume and frequency information from your selected microphone on your Mac. Audio is never recorded, saved, played back or transmitted. The last 60 seconds of visual history are kept only in memory and cleared when the app quits.',
+      ],
+      [
+        'Settings on your device',
+        'Your Mac stores preferences such as the selected input, sensitivity, measured reference level, colors and display settings. Pause monitoring in the app at any time, or change microphone permission in macOS Privacy & Security.',
+      ],
+      [
+        'Web microphone experience',
+        'The website requests microphone access only when you turn on the switch. Your browser analyzes input locally and updates the logo without recording, storing, playing or sending audio. Switching off, starting a sample, leaving the page or hiding the tab stops input. Samples use simulated data.',
+      ],
+    ];
+---
+
+<Layout lang={lang} policy>
+  <article class="policy shell">
+    <a class="text-link" href={page(lang)}>
+      {ja ? 'Otosata トップへ' : 'Otosata home'}
+    </a>
+    <h1>{ja ? 'プライバシーポリシー' : 'Privacy policy'}</h1>
+    <p>
+      {ja
+        ? 'OtosataのmacOSアプリと公式サイトが、音声や設定をどのように扱うかを説明します。'
+        : 'How the Otosata macOS app and its official website handle data.'}
+    </p>
+    {sections.map(([heading, ...paragraphs]) => (
+      <section>
+        <h2>{heading}</h2>
+        {paragraphs.map(text => <p>{text}</p>)}
+      </section>
+    ))}
+    {showCommunity && (
+      <section>
+        <h2>{ja ? '運営コミュニティ' : 'Project community'}</h2>
+        <a class="text-link" href="https://codefordeaf.github.io">Code for Deaf</a>
+      </section>
+    )}
+  </article>
+</Layout>

@@ -1,0 +1,89 @@
+---
+import Icon from './Icon.astro';
+import { base, github, headline, page, showCommunity, type Language } from '../site';
+import '../style.css';
+
+interface Props {
+  lang: Language;
+  policy?: boolean;
+}
+const { lang, policy = false } = Astro.props;
+const ja = lang === 'ja';
+const privacy = ja ? 'プライバシーポリシー' : 'Privacy Policy';
+const githubLabel = ja ? 'OtosataのGitHubリポジトリ' : 'Otosata on GitHub';
+const title = policy
+  ? privacy + ' · Otosata'
+  : 'Otosata — ' + headline[lang];
+const section = policy ? 'privacy/' : '';
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content={
+        policy
+          ? ja
+            ? 'OtosataのmacOSアプリとWebデモがマイクを使う条件、端末内での音の解析、設定と履歴の扱いを説明します。'
+            : 'Microphone access, on-device audio analysis, preferences and visual history in the Otosata app and website.'
+          : ja
+            ? 'Otosata（音沙汰）は、周囲で音がしたときも、静かなときも、メニューバーの色と明るさで伝えるmacOSアプリです。'
+            : 'Otosata is a macOS menu bar app that lets you see both sound and quiet moments at a glance through color and brightness.'
+      }
+    />
+    <title>{title}</title>
+    <link rel="icon" href={base + 'otosata.svg'} type="image/svg+xml" />
+    <link rel="alternate" hreflang="ja" href={page('ja', section)} />
+    <link rel="alternate" hreflang="en" href={page('en', section)} />
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      {ja ? '本文へ移動' : 'Skip to content'}
+    </a>
+    <header class="shell">
+      <a class="brand" href={page(lang)}>
+        <img src={base + 'otosata.svg'} alt="" width="36" height="36" />
+        Otosata
+      </a>
+      <nav aria-label={ja ? 'メインナビゲーション' : 'Main navigation'}>
+        <a class="git-link" href={github} aria-label={githubLabel}>
+          <Icon name="github" />
+          <span>GitHub</span>
+        </a>
+        <div class="locale" aria-label={ja ? '言語' : 'Language'}>
+          {(['ja', 'en'] as const).map((l) => (
+            <a
+              href={page(l, section)}
+              lang={l}
+              hreflang={l}
+              aria-label={l === 'ja' ? '日本語' : 'English'}
+              aria-current={l === lang ? 'page' : undefined}
+            >
+              {l.toUpperCase()}
+            </a>
+          ))}
+        </div>
+      </nav>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="shell">
+      <a class="brand" href={page(lang)}>
+        <img src={base + 'otosata.svg'} width="32" height="32" alt="" />
+        Otosata
+      </a>
+      <div>
+        <a class="git-link" href={github} aria-label={githubLabel}>
+          <Icon name="github" />
+        </a>
+        <a href={page(lang, 'privacy/')}>{privacy}</a>
+        {showCommunity && <a href="https://codefordeaf.github.io">Code for Deaf</a>}
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+---
+import Home from '../../components/Home.astro';
+export function getStaticPaths() {
+  return [
+    { params: { lang: undefined }, props: { locale: 'ja' as const } },
+    { params: { lang: 'en' }, props: { locale: 'en' as const } },
+  ];
+}
+---
+
+<Home lang={Astro.props.locale} />

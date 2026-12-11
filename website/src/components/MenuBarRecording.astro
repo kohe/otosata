@@ -1,0 +1,118 @@
+---
+import Icon from './Icon.astro';
+import { base, type Language } from '../site';
+
+interface Props {
+  lang: Language;
+}
+const ja = Astro.props.lang === 'ja';
+const asset = base + 'media/macos-menu-history';
+---
+
+<figure class="menu-recording">
+  <div class="capture-stage">
+    <div class="frames">
+      <img class="still" src={asset + '.png'} width="800" height="30"
+        alt={ja ? 'Finderのメニュー項目のすぐ下に、緑や黄色の細い帯が伸びている。' : 'A thin strip of greens and yellows runs just below the Finder menus.'} />
+      <img class="film" src={asset + '-frames.webp'} width="800" height="2880" alt="" loading="lazy" />
+    </div>
+    {['standard', 'reduced'].map(mode => (
+      <label class:list={['toggle', mode]}>
+        <input class="visually-hidden" type="checkbox" checked={mode === 'standard'}
+          aria-label={ja ? 'メニューバーの映像を再生' : 'Play menu bar recording'} />
+        <span class="play"><Icon name="play" size={18} /></span>
+        <span class="pause"><Icon name="pause" size={18} /></span>
+      </label>
+    ))}
+  </div>
+</figure>
+
+<script>
+  const figure = document.querySelector<HTMLElement>('.menu-recording')!;
+  const film = figure.querySelector<HTMLImageElement>('.film')!;
+  const manual = figure.querySelector<HTMLInputElement>('.reduced input')!;
+
+  // CSS provides playback and controls even when scripts are unavailable.
+  let inView = true;
+  function updateVisibility() {
+    figure.toggleAttribute('data-offscreen', !inView || document.hidden);
+  }
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    updateVisibility();
+  }).observe(figure.querySelector('.frames')!);
+  document.addEventListener('visibilitychange', updateVisibility);
+  manual.addEventListener('change', () => {
+    if (manual.checked) figure.setAttribute('data-manual-playback', '');
+  });
+  film.addEventListener('animationend', () => {
+    manual.checked = false;
+    figure.removeAttribute('data-manual-playback');
+  });
+</script>
+
+<style>
+  .capture-stage {
+    position: relative;
+    padding: clamp(22px, 4vw, 46px) clamp(12px, 3vw, 36px);
+    padding-block-start: 48px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--field);
+  }
+  .frames {
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+    box-shadow: 0 3px 12px #0002;
+  }
+  .still {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 40px;
+    object-fit: cover;
+    object-position: left;
+  }
+  /* The sheet holds 96 consecutive frames, stacked vertically at 12 fps. */
+  .film {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: auto;
+    height: 9600%;
+    max-width: none;
+    animation: history 8s steps(96, end) infinite;
+  }
+  @keyframes history {
+    from { transform: translateY(0); }
+    to { transform: translateY(-100%); }
+  }
+  .toggle {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: 2px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .toggle span { display: flex; }
+  .toggle:hover { background: var(--soft); }
+  .toggle:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: -4px; }
+  .toggle input:checked ~ .play, .toggle input:not(:checked) ~ .pause, .reduced { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    figure:has(.standard input:not(:checked)) .film { animation-play-state: paused; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .standard { display: none; }
+    .reduced { display: grid; }
+    .film { display: none; animation-iteration-count: 1; animation-play-state: paused; }
+    figure[data-manual-playback] .film { display: block; }
+    figure:has(.reduced input:checked) .film { display: block; animation-play-state: running; }
+  }
+  figure[data-offscreen] .film { animation-play-state: paused !important; }
+</style>

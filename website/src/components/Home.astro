@@ -1,0 +1,131 @@
+---
+import Layout from './Layout.astro';
+import Visualizer from './Visualizer.astro';
+import MenuBarRecording from './MenuBarRecording.astro';
+import Icon from './Icon.astro';
+import { page, github, showCommunity, type Language } from '../site';
+interface Props {
+  lang: Language;
+}
+const { lang } = Astro.props;
+const ja = lang === 'ja';
+const concepts = ja
+  ? [
+      ['明るさ', '音量が基準を超えると、帯が明るくなります。音の大きさも、静かな時間も、明るさの変化でわかります。'],
+      ['色合い', '音の高さや音域に応じて、帯の色が変わります。音の特徴を色の違いで表現します。'],
+      ['時間', '新しい音は帯の右端に現れ、左へ流れていきます。今だけでなく、過去60秒間の音の変化や静かな時間も確認できます。'],
+    ]
+  : [
+      ['Brightness', 'When sound exceeds the threshold, the strip becomes brighter. Changes in brightness reveal both louder sounds and quieter moments.'],
+      ['Color', 'The color of the strip changes with the pitch and frequency range of sound, making differences in sound visible.'],
+      ['Time', 'New sounds appear on the right and flow to the left. See how sound and silence have changed over the past 60 seconds.'],
+    ];
+const about = ja
+  ? [
+      '「今、音がない。」',
+      'それがわかるだけで、少し安心できる。',
+      'パソコンから音が漏れていないだろうか。周囲は静かなのだろうか。',
+      '聞こえないことと、音がないことは違います。',
+      'Otosata（音沙汰）は、周囲の音をメニューバーの色と明るさで伝えるmacOSアプリです。',
+      'ろう者・難聴者が作業の手を止めずに、音のある時間も、静かな時間も、視界の片隅で把握できるように作りました。',
+      '日常に、ちょっとした安心感を。',
+    ]
+  : [
+      '“It’s quiet right now.”',
+      'Sometimes, just knowing that is enough to bring peace of mind.',
+      'Is my computer making unwanted noise? Is it quiet around me?',
+      'Not hearing a sound is not the same as knowing there is no sound.',
+      'Otosata is a macOS menu bar app that visualizes ambient sound through color and brightness.',
+      'It was created to help Deaf and hard-of-hearing people stay aware of both sound and silence at a glance, without interrupting what they are doing.',
+      'A little more peace of mind in everyday life.',
+    ];
+const colors = ['#455ce2', '#297bbf', '#258a87', '#519745', '#b49126', '#da773b', '#c65049'];
+---
+
+<Layout lang={lang}>
+  <Visualizer lang={lang} />
+  <section class="how shell" id="macos" aria-labelledby="how-title">
+    <h2 id="how-title" class="kicker mono" lang="en">Otosata on macOS</h2>
+    <MenuBarRecording lang={lang} />
+    <div class="concepts">
+      {concepts.map(([name, desc], i) => (
+        <div>
+          <div class="diagram" aria-hidden="true">
+            {i === 0 ? (
+              Array.from({ length: 6 }, (_, k) => <i class="swatch" style={`opacity:${0.15 + k * 0.17}`} />)
+            ) : i === 1 ? (
+              colors.map((c) => <i class="swatch" style={`background:${c}`} />)
+            ) : (
+              <svg width="120" height="18" viewBox="0 0 120 18" fill="none" stroke="currentColor">
+                <path d="M2 9h112 M9 3 2 9l7 6 M35 6v6 M60 6v6 M85 6v6" />
+                <circle cx="115" cy="9" r="3" fill="currentColor" />
+              </svg>
+            )}
+          </div>
+          <h3>{name}</h3>
+          <p>{desc}</p>
+        </div>
+      ))}
+    </div>
+    <p class="note">
+      {ja
+        ? '「音域別」に切り替えると、低音・中音・高音の履歴を3段の帯で見られます。色を使わず、グレーの濃淡で表示することもできます。'
+        : 'The app also offers a three-row view of low, mid and high frequencies, and a grayscale theme.'}
+    </p>
+  </section>
+
+  <section class="editorial shell" aria-labelledby="about-title">
+    <div class="section-heading">
+      {ja && <p class="kicker mono" lang="en">About Otosata</p>}
+      <h2 id="about-title">{ja ? 'Otosataとは' : 'About Otosata'}</h2>
+    </div>
+    <div>
+      {about.map(paragraph => <p class="body-copy">{paragraph}</p>)}
+    </div>
+  </section>
+
+  <section class="editorial shell" aria-labelledby="privacy-title">
+    <div class="section-heading">
+      {ja && <p class="kicker mono" lang="en">Privacy</p>}
+      <h2 id="privacy-title">{ja ? 'プライバシーについて' : 'Privacy'}</h2>
+    </div>
+    <div>
+      <p class="body-copy">
+        {ja
+          ? 'お使いの端末だけで音を解析します。音声を録音したり、保存したり、外部に送ったりすることはありません。'
+          : 'Sound is analyzed only on your device. Audio is never recorded, stored or sent anywhere.'}
+      </p>
+      <a class="text-link" href={page(lang, 'privacy/')}>
+        {ja ? 'プライバシーポリシーを読む' : 'Read the privacy policy'}
+      </a>
+      <p class="note">
+        {ja
+          ? 'Otosataは、マイクが捉えた音を視覚化するアプリです。完全な無音や音漏れがないことを保証するものではありません。騒音の測定や危険の検知には使用できません。'
+          : 'Otosata visualizes sound captured by your microphone. It does not guarantee complete silence or the absence of unwanted sound, and is not intended for noise measurement or hazard detection.'}
+      </p>
+    </div>
+  </section>
+  {showCommunity && (
+    <section class="community" id="community">
+      <div class="editorial shell">
+        <p class="kicker mono">
+          A project by
+          <br />
+          Code for Deaf
+        </p>
+        <div>
+          <h2 lang="en">
+            Deaf-led, <br />
+            Open to All.
+          </h2>
+          <p class="body-copy">
+            {ja
+              ? 'Code for Deafはろう者が中心となって活動するコミュニティです。聞こえる・聞こえないにかかわらず、誰でも参加して知識や技術を持ち寄れます。'
+              : 'Code for Deaf is an open, Deaf-led community where people of all hearing backgrounds share knowledge and build together.'}
+          </p>
+          <a class="text-link" href="https://codefordeaf.github.io">Code for Deaf</a>
+        </div>
+      </div>
+    </section>
+  )}
+</Layout>
