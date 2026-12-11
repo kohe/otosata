@@ -1,5 +1,7 @@
 # Otosata
 
+**English** | [日本語](README.ja.md)
+
 Otosata is a macOS app that shows changes in nearby sound through color and a short history in the menu bar. Microphone audio is processed on your Mac without being recorded or transmitted.
 
 ## Build and run
